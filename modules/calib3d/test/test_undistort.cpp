@@ -1989,20 +1989,25 @@ TEST(Calib3d_getOptimalNewCameraMatrix, regression_27374)
         0, 0, 1
     );
 
-    // Case 1: Pincushion distortion (k1 only)
+    // Case 1: Pincushion distortion
     cv::Mat distCoeffs = (cv::Mat_<double>(1, 4) << 0.1, 0, 0, 0);
 
     // Innermost pixels of ROI after undistortion are corners
     std::vector<cv::Point2f> points = {
-        {0, 0}, {0, size.height}, {size.width, size.height}, {size.width, 0}
+        {0, 0}, {0, size.height - 1}, {size.width - 1, size.height - 1}, {size.width - 1, 0}
     };
 
     // getOptimalNewCameraMatrix() with alpha=0 should keep innermost pixels at roughly same position
     std::vector<cv::Point2f> undistorted;
     cv::Rect roi;
     double alpha = 0;
-    cv::Mat newCameraMatrix = cv::getOptimalNewCameraMatrix(cameraMatrix, distCoeffs, size, alpha, size, &roi,
-                                                            false, false);
+    cv::Mat newCameraMatrix;
+    newCameraMatrix = cv::getOptimalNewCameraMatrix(cameraMatrix, distCoeffs, size, alpha, size, &roi,
+                                                    false, false);
+    cv::undistortPoints(points, undistorted, cameraMatrix, distCoeffs, cv::noArray(), newCameraMatrix);
+    EXPECT_LE(cvtest::norm(points, undistorted, NORM_INF), 1);
+    newCameraMatrix = cv::getOptimalNewCameraMatrix(cameraMatrix, distCoeffs, size, alpha, size, &roi,
+                                                    false, true);
     cv::undistortPoints(points, undistorted, cameraMatrix, distCoeffs, cv::noArray(), newCameraMatrix);
     EXPECT_LE(cvtest::norm(points, undistorted, NORM_INF), 1);
 
@@ -2018,7 +2023,7 @@ TEST(Calib3d_getOptimalNewCameraMatrix, regression_27374)
     };
 
     // getOptimalNewCameraMatrix() with alpha=0 should keep innermost pixels at roughly same position
-    // this is achieved only if corner pixels are ignored
+    // this is achieved only if corners, which fail to undistort, are ignored
     alpha = 0;
     newCameraMatrix = cv::getOptimalNewCameraMatrix(cameraMatrix, distCoeffs, size, alpha, size, &roi,
                                                     false, true);
